@@ -1,7 +1,7 @@
 // 生成随包分发 FFmpeg 的 Tauri 配置，出安装包时用 `tauri build --config <文件>` 合并
 //
 // 用法：node scripts/ffmpeg/bundle-config.mjs <target> [构建目录] [输出文件]
-//   target：linux-x86_64、windows-x86_64、macos-aarch64、macos-x86_64
+//   target：linux-x86_64、linux-aarch64、windows-x86_64、macos-aarch64、macos-x86_64
 //   构建目录：build-ffmpeg.sh 的输出目录，默认 .cache/ffmpeg-build
 //   输出文件：默认 <构建目录>/<target>/tauri.bundle.json
 //
@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const FFMPEG_TARGETS = ['linux-x86_64', 'windows-x86_64', 'macos-aarch64', 'macos-x86_64']
+export const FFMPEG_TARGETS = ['linux-x86_64', 'linux-aarch64', 'windows-x86_64', 'macos-aarch64', 'macos-x86_64']
 
 /** 读 BUILDINFO.txt 里的库清单：每行「sha256  文件名  字节数 bytes」 */
 export function bundledLibraries(buildInfo) {

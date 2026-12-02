@@ -191,3 +191,12 @@ opt-level = 3
 
 [profile.dev.package.rquickjs-core]
 opt-level = 2
+
+# 发布构建：跨 crate 全量 LTO 配合单一 codegen unit，链接期才能做跨 crate 内联；
+# 默认的 16 个 codegen unit 会切断大部分内联机会。strip 掉符号表后 deb / Flatpak 明显变小。
+# 只影响 release，测试与 clippy 仍走 dev 配置
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"

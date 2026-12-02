@@ -3,7 +3,7 @@
 # 播放器只直接加载其中三个；swresample 是 Opus 解码器的依赖，随 avcodec 一起按同目录加载
 #
 # 用法：scripts/ffmpeg/build-ffmpeg.sh <target> [输出目录]
-#   target：linux-x86_64、windows-x86_64、macos-aarch64、macos-x86_64
+#   target：linux-x86_64、linux-aarch64、windows-x86_64、macos-aarch64、macos-x86_64
 #   输出：<输出目录>/<target>/ 下的动态库、LICENSE.txt 与 BUILDINFO.txt，默认输出目录 .cache/ffmpeg-build
 #
 # 环境变量：
@@ -62,7 +62,7 @@ fi
 strip_tool=strip
 strip_flags=(--strip-unneeded)
 case "$target" in
-  linux-x86_64)
+  linux-x86_64 | linux-aarch64)
     # 几个库放在同一目录，依赖按库所在目录查找。$ORIGIN 写在命令行上要穿过 configure、
     # make 与 shell 好几层展开；放进 gcc 的响应文件就原样交给链接器
     printf '%s\n' '-Wl,-rpath,$ORIGIN' > "$work/rpath.rsp"
@@ -174,7 +174,7 @@ for library in "${libraries[@]}"; do
     # strip 会破坏链接时自动打上的签名，Apple Silicon 上没有有效签名的代码加载不了
     codesign --force --sign - "$destination/$library"
   fi
-  if [[ "$target" == linux-x86_64 ]] && ! readelf -d "$destination/$library" | grep -q 'RUNPATH.*\[\$ORIGIN\]'; then
+  if [[ "$target" == linux-* ]] && ! readelf -d "$destination/$library" | grep -q 'RUNPATH.*\[\$ORIGIN\]'; then
     echo "$library does not look up its dependencies next to itself (RUNPATH is not \$ORIGIN)" >&2
     exit 1
   fi
