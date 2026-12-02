@@ -143,8 +143,10 @@ jobs:
           if command -v dpkg-deb >/dev/null 2>&1; then
             deb_arch="$(dpkg-deb -f "${debs[0]}" Architecture)"
           elif command -v ar >/dev/null 2>&1; then
+            # 先解析绝对路径：进入临时目录后相对路径就失效了
+            deb_path="$(realpath "${debs[0]}")"
             control_dir="$(mktemp -d)"
-            ( cd "$control_dir" && ar -x "$(realpath "${debs[0]}")" )
+            ( cd "$control_dir" && ar -x "$deb_path" )
             control_archive="$(find "$control_dir" -maxdepth 1 -name 'control.tar*' -print -quit)"
             control_text=""
             case "$control_archive" in
