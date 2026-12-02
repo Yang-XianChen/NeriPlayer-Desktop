@@ -148,13 +148,12 @@ jobs:
             control_dir="$(mktemp -d)"
             ( cd "$control_dir" && ar -x "$deb_path" )
             control_archive="$(find "$control_dir" -maxdepth 1 -name 'control.tar*' -print -quit)"
+            # tar 按魔数自动选择解压器；成员名有 ./control 与 control 两种写法。
+            # 读不出来时留空走告警分支，不让可选的安全检查阻断打包
             control_text=""
-            case "$control_archive" in
-              *.xz) control_text="$(tar -xOJf "$control_archive" ./control)" ;;
-              *.gz) control_text="$(tar -xOzf "$control_archive" ./control)" ;;
-              *.zst) control_text="$(tar --zstd -xOf "$control_archive" ./control)" ;;
-              *) ;;
-            esac
+            if [[ -n "$control_archive" ]]; then
+              control_text="$(tar -xOf "$control_archive" ./control 2>/dev/null || tar -xOf "$control_archive" control 2>/dev/null || true)"
+            fi
             deb_arch="$(sed -n 's/^Architecture: *//p' <<< "$control_text")"
             rm -rf "$control_dir"
           fi
