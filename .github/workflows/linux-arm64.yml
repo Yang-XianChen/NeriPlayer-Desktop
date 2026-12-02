@@ -136,20 +136,17 @@ jobs:
           workspaces: src-tauri -> target
           shared-key: linux-arm64
 
-      # 容器里没有 npm，pnpm 的自安装器需要 standalone 才能在没有 Node.js 的环境下装好；
-      # 随后的 setup-node 再按 pnpm store 配置缓存
-      - name: Setup pnpm
-        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
-        with:
-          version: 9.15.9
-          standalone: true
-
+      # 容器里没有 Node.js，pnpm 的自安装器要用 npm；因此先装 Node.js 再装 pnpm。
+      # 代价是不启用 pnpm store 缓存，换来顺序上不会互相依赖
       - name: Setup Node.js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version: 20
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          version: 9.15.9
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
