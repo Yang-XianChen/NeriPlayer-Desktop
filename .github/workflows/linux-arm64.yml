@@ -197,6 +197,7 @@ jobs:
           (( ${#packages[@]} == 1 ))
           package="${packages[0]}"
           dpkg-deb --info "$package" >/dev/null
+          test "$(dpkg-deb -f "$package" Architecture)" = arm64
 
           extract_dir="$(mktemp -d)"
           trap 'rm -rf "$extract_dir"' EXIT
@@ -242,3 +243,4 @@ jobs:
       app_version: ${{ needs.build.outputs.app_version }}
       arch: aarch64
       runner: ubuntu-24.04-arm
+      allow_failure: false
