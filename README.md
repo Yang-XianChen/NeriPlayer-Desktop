@@ -146,6 +146,7 @@ NeriPlayer Desktop 使用 **Vue 3 + TypeScript** 构建界面，
    | macOS | Apple Silicon / arm64 | `*-adhoc.dmg` | 发布构建最低系统配置为 11.0 |
    | macOS | Intel / x64 | `*-adhoc.dmg` | 发布构建最低系统配置为 10.15 |
    | Linux | x64 | `.deb` / `.rpm` / `.AppImage.tar.gz` | 需要兼容的图形环境及系统运行库 |
+   | Linux | arm64 | `.deb` / Flatpak（ARM64 工作流产物） | 需要 ARMv8-A 与兼容的图形环境，glibc ≥ 2.35 |
 
 3. Release 附带 `SHA256SUMS.txt`、macOS 安装说明，以及随包 FFmpeg 的源码和构建脚本
 4. 启动后按需在设置中登录网易云、Bilibili 或 YouTube，也可先导入本地音乐
@@ -158,6 +159,9 @@ Windows 安装包当前未做代码签名。macOS 使用 ad-hoc 签名，未经 
 Linux AppImage 先解压，再为其中的 `.AppImage` 添加执行权限。
 deb/rpm 可使用发行版包管理器安装；打包配置包含 WebKitGTK 4.1、GTK 3、ALSA 等依赖。
 Linux 包在 Ubuntu 22.04 容器中构建，要求 glibc ≥ 2.35（Debian 12、Ubuntu 22.04、Fedora 36 及更新版本）。
+aarch64 的 `.deb` 与 Flatpak bundle 由 [Linux ARM64 工作流](./.github/workflows/linux-arm64.yml)
+在 GitHub 托管的 ARM64 runner 上原生构建，编译环境、glibc 下限与 x64 一致。
+Linux 端依赖 WebKitGTK、GTK3、ALSA 等 glibc 共享库，Flatpak 运行时同样是 glibc，因此不提供 musl 构建。
 可选的 Flatpak 包（固定 GNOME 运行时与 WebKitGTK 版本）以 Release 工作流产物提供，仍属试验渠道。
 表中的系统下限来自构建配置，不代表每个版本和桌面环境都已验证。
 
@@ -165,6 +169,8 @@ Linux 包在 Ubuntu 22.04 容器中构建，要求 glibc ≥ 2.35（Debian 12、
 
 前往 [Artifacts 工作流](https://github.com/cwuom/NeriPlayer-Desktop/actions/workflows/artifacts.yml)，
 选择成功构建，下载对应平台的 artifact，再解压使用其中的安装包。
+Linux arm64 的 `.deb` 与 aarch64 Flatpak bundle 见
+[Linux ARM64 工作流](https://github.com/cwuom/NeriPlayer-Desktop/actions/workflows/linux-arm64.yml)。
 下载 Actions artifact 通常需要登录 GitHub，构建产物有保留期限。
 
 CI 与 Release 可能对应不同提交。反馈时请提供「设置 → 关于」中可复制的构建版本，

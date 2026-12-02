@@ -2,6 +2,8 @@ name: Flatpak
 
 # 可选渠道：把 Linux .deb 重新打包为 Flatpak bundle（packaging/flatpak/）。
 # Release 工作流在构建完成后调用它；也可以手动对已有的 GitHub Release 运行。
+# x86_64 由 Release 调用，aarch64 由 Linux ARM64 工作流调用；两者共用同一个 manifest，
+# 只是运行容器与 flatpak-builder 的 arch 参数不同，所以输入 .deb 的架构必须与 arch 一致。
 # 打包任务 continue-on-error，失败只体现在这里，不会阻断发布。
 on:
   workflow_call:
@@ -18,12 +20,45 @@ on:
         description: Version written into the AppStream release entry
         required: true
         type: string
+      arch:
+        description: Target architecture (must match the input .deb)
+        required: false
+        default: x86_64
+        type: string
+      runner:
+        description: Runner label used for the bundle job (must match arch)
+        required: false
+        default: ubuntu-24.04
+        type: string
+      allow_failure:
+        description: Keep a failed packaging job from failing the calling workflow
+        required: false
+        default: true
+        type: boolean
   workflow_dispatch:
     inputs:
       release_tag:
         description: Existing GitHub Release tag whose .deb is repackaged
         required: true
         type: string
+      arch:
+        description: Target architecture (must match the release .deb)
+        required: false
+        default: x86_64
+        type: choice
+        options:
+          - x86_64
+          - aarch64
+      runner:
+        description: Runner label used for the bundle job (must match arch)
+        required: false
+        default: ubuntu-24.04
+        type: string
+      allow_failure:
+        description: Keep a failed packaging job from failing the workflow
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -59,12 +94,13 @@ jobs:
           retention-days: 1
 
   bundle:
-    name: Flatpak bundle (x86_64)
+    name: Flatpak bundle (${{ inputs.arch }})
     needs: fetch-release-deb
     if: ${{ !cancelled() && needs.fetch-release-deb.result != 'failure' }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 60
-    continue-on-error: true
+    # 默认保持「可选渠道」：Release 不因打包失败而失败；ARM64 工作流传入 false，打包失败就直接报错
+    continue-on-error: ${{ inputs.allow_failure != false }}
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
       options: --privileged
@@ -88,11 +124,47 @@ jobs:
         env:
           APP_VERSION: ${{ inputs.app_version }}
           RELEASE_TAG: ${{ inputs.release_tag }}
+          FLATPAK_ARCH: ${{ inputs.arch }}
         run: |
           set -euo pipefail
           shopt -s nullglob
           debs=(.cache/flatpak-input/*.deb)
           (( ${#debs[@]} == 1 ))
+
+          # .deb 架构与 Flatpak 目标不一致时 bundle 里的二进制跑不起来，提前失败。
+          # 容器不是 Debian 系、没有 dpkg-deb，退回用 ar + tar 读 control；两者都没有时告警跳过
+          case "${FLATPAK_ARCH:-x86_64}" in
+            x86_64) expected_deb_arch=amd64 ;;
+            aarch64) expected_deb_arch=arm64 ;;
+            *) echo "unsupported Flatpak arch: $FLATPAK_ARCH" >&2; exit 2 ;;
+          esac
+
+          deb_arch=""
+          if command -v dpkg-deb >/dev/null 2>&1; then
+            deb_arch="$(dpkg-deb -f "${debs[0]}" Architecture)"
+          elif command -v ar >/dev/null 2>&1; then
+            # 先解析绝对路径：进入临时目录后相对路径就失效了
+            deb_path="$(realpath "${debs[0]}")"
+            control_dir="$(mktemp -d)"
+            ( cd "$control_dir" && ar -x "$deb_path" )
+            control_archive="$(find "$control_dir" -maxdepth 1 -name 'control.tar*' -print -quit)"
+            # tar 按魔数自动选择解压器；成员名有 ./control 与 control 两种写法。
+            # 读不出来时留空走告警分支，不让可选的安全检查阻断打包
+            control_text=""
+            if [[ -n "$control_archive" ]]; then
+              control_text="$(tar -xOf "$control_archive" ./control 2>/dev/null || tar -xOf "$control_archive" control 2>/dev/null || true)"
+            fi
+            deb_arch="$(sed -n 's/^Architecture: *//p' <<< "$control_text")"
+            rm -rf "$control_dir"
+          fi
+
+          if [[ -z "$deb_arch" ]]; then
+            echo "::warning::cannot read the .deb architecture in this container; skipping the arch check" >&2
+          elif [[ "$deb_arch" != "$expected_deb_arch" ]]; then
+            echo "input .deb is $deb_arch but the Flatpak target is ${FLATPAK_ARCH:-x86_64}" >&2
+            exit 1
+          fi
+
           cp "${debs[0]}" packaging/flatpak/neri-player.deb
 
           git clone --filter=blob:none https://github.com/flathub/shared-modules.git packaging/flatpak/shared-modules
@@ -112,8 +184,8 @@ jobs:
         uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6.8
         with:
           manifest-path: packaging/flatpak/moe.ouom.neriplayer.desktop.yml
-          bundle: NeriPlayer_${{ steps.prepare.outputs.version }}_x86_64.flatpak
+          bundle: NeriPlayer_${{ steps.prepare.outputs.version }}_${{ inputs.arch }}.flatpak
           # 名称刻意不匹配 Release 的 NeriPlayer-*-<tag> 下载模式，避免与发布资产产生竞态
-          artifact-name: flatpak-linux-x86_64
-          cache-key: flatpak-builder-${{ inputs.ref || inputs.release_tag }}
-          arch: x86_64
+          artifact-name: flatpak-linux-${{ inputs.arch }}
+          cache-key: flatpak-builder-${{ inputs.arch }}-${{ inputs.ref || inputs.release_tag }}
+          arch: ${{ inputs.arch }}
