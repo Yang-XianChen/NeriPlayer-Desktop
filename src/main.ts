@@ -12,6 +12,7 @@ import { preloadUserData } from './modules/persistence/userData'
 import { removeLegacyCacheBuckets } from './modules/persistence/persistentCache'
 import { installNativeContextMenuPolicy } from './integrations/nativeContextMenu'
 import { installZoomGuard } from './integrations/zoomGuard'
+import { installTouchGestureGuard } from './integrations/touchGestureGuard'
 import { installDragClickGuard } from './integrations/dragClickGuard'
 import { installMacTrafficLightAlignment } from './integrations/macTrafficLights'
 import { installRangeFill } from './integrations/rangeFill'
@@ -29,6 +30,7 @@ initTheme()
 setViewTransitionSupported(detectPlatform() !== 'linux')
 installNativeContextMenuPolicy()
 installZoomGuard()
+installTouchGestureGuard()
 installDragClickGuard()
 
 const windowKind = new URLSearchParams(window.location.search).get('window')
