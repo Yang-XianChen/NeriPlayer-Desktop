@@ -13,6 +13,7 @@ import { removeLegacyCacheBuckets } from './modules/persistence/persistentCache'
 import { installNativeContextMenuPolicy } from './integrations/nativeContextMenu'
 import { installZoomGuard } from './integrations/zoomGuard'
 import { installDragClickGuard } from './integrations/dragClickGuard'
+import { installTouchClickFallback } from './integrations/touchClickFallback'
 import { installMacTrafficLightAlignment } from './integrations/macTrafficLights'
 import { installRangeFill } from './integrations/rangeFill'
 import { installClipboardPasteGuard } from './integrations/clipboardPaste'
@@ -30,6 +31,8 @@ setViewTransitionSupported(detectPlatform() !== 'linux')
 installNativeContextMenuPolicy()
 installZoomGuard()
 installDragClickGuard()
+// WebKitGTK 在合成器抢走触摸序列后不再合成 click，Linux 上补一层点击兜底
+if (detectPlatform() === 'linux') installTouchClickFallback()
 
 const windowKind = new URLSearchParams(window.location.search).get('window')
 
